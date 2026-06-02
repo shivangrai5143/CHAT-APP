@@ -4,7 +4,7 @@ A full-stack **real-time chat application** built with **React.js, Firebase, and
 
 Users can sign up, log in, chat in real time, share media, and now **make one-to-one voice and video calls**.
 
----
+----
 
 # 🚀 Features
 
