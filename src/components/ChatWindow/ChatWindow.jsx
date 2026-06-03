@@ -79,9 +79,12 @@ const ChatWindow = () => {
   const scrollRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const emojiRef = useRef(null);
+  const emojiPickerRef = useRef(null);
   const optionsRef = useRef(null);
   const msgRefs = useRef({});
   const decryptionCacheRef = useRef({});
+  const inputRef = useRef(null);
+  const reactionLeaveTimer = useRef(null);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -139,7 +142,12 @@ const ChatWindow = () => {
   // Click outside handlers
   useEffect(() => {
     const handleClick = (e) => {
-      if (emojiRef.current && !emojiRef.current.contains(e.target)) setShowEmojiPicker(false);
+      // emoji-picker-react v4 is a plain React component (no Shadow DOM).
+      // emojiRef wraps both the toggle button AND the picker div, so a single
+      // contains() is enough. mousedown inside the picker is stopped at source.
+      if (emojiRef.current && !emojiRef.current.contains(e.target)) {
+        setShowEmojiPicker(false);
+      }
       if (optionsRef.current && !optionsRef.current.contains(e.target)) setShowOptionsMenu(false);
       if (activeReactionMsg && !e.target.closest('.reaction-picker')) setActiveReactionMsg(null);
     };
@@ -540,7 +548,26 @@ const ChatWindow = () => {
   const isOnline = (lastSeen) => lastSeen && Date.now() - lastSeen < 70000;
   const isAway = (user) => getUserPresenceStatus && user ? getUserPresenceStatus(user) === 'away' : false;
 
-  const onEmojiClick = (emojiData) => setInput((prev) => prev + emojiData.emoji);
+  const onEmojiClick = (emojiData) => {
+    const emoji = emojiData.emoji;
+    const el = inputRef.current;
+    if (el) {
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const newValue = el.value.slice(0, start) + emoji + el.value.slice(end);
+      setInput(newValue);
+      // Restore cursor position after React re-render
+      requestAnimationFrame(() => {
+        if (inputRef.current) {
+          const pos = start + emoji.length;
+          inputRef.current.focus();
+          inputRef.current.setSelectionRange(pos, pos);
+        }
+      });
+    } else {
+      setInput((prev) => prev + emoji);
+    }
+  };
 
   const clearChat = async () => {
     if (!messagesId) return;
@@ -864,10 +891,15 @@ const ChatWindow = () => {
                     </div>
                   )}
                   {/* Message Content */}
-                  <div 
+                  <div
                     className="relative group"
-                    onMouseEnter={() => setActiveReactionMsg(msg.id)}
-                    onMouseLeave={() => setActiveReactionMsg(null)}
+                    onMouseEnter={() => {
+                      if (reactionLeaveTimer.current) clearTimeout(reactionLeaveTimer.current);
+                      setActiveReactionMsg(msg.id);
+                    }}
+                    onMouseLeave={() => {
+                      reactionLeaveTimer.current = setTimeout(() => setActiveReactionMsg(null), 300);
+                    }}
                   >
                     {msg.voiceUrl ? (
                       <div className={`px-3 py-2 rounded-2xl shadow-md ${isSelf ? 'bg-indigo-600' : 'bg-slate-800 border border-slate-700/50'}`}>
@@ -907,9 +939,18 @@ const ChatWindow = () => {
 
                     {/* Quick Reaction Picker */}
                     {activeReactionMsg === msg.id && (
-                      <div className={`absolute top-1/2 -translate-y-1/2 ${isSelf ? '-left-8 -translate-x-full' : '-right-8 translate-x-full'} bg-slate-800 border border-slate-700 shadow-xl rounded-full px-2 py-1 flex gap-1 z-20`}>
+                      <div
+                        className={`reaction-picker absolute top-1/2 -translate-y-1/2 ${isSelf ? '-left-8 -translate-x-full' : '-right-8 translate-x-full'} bg-slate-800 border border-slate-700 shadow-xl rounded-full px-2 py-1 flex gap-1 z-20`}
+                        onMouseEnter={() => {
+                          if (reactionLeaveTimer.current) clearTimeout(reactionLeaveTimer.current);
+                          setActiveReactionMsg(msg.id);
+                        }}
+                        onMouseLeave={() => {
+                          reactionLeaveTimer.current = setTimeout(() => setActiveReactionMsg(null), 300);
+                        }}
+                      >
                         {QUICK_REACTIONS.map((emoji) => (
-                          <button key={emoji} className="hover:scale-125 transition-transform" onClick={() => addReaction(msg.id, emoji)}>{emoji}</button>
+                          <button key={emoji} className="hover:scale-125 transition-transform text-xl leading-none" onClick={() => addReaction(msg.id, emoji)}>{emoji}</button>
                         ))}
                       </div>
                     )}
@@ -1107,11 +1148,29 @@ const ChatWindow = () => {
 
           {/* Main row */}
           <div className="p-4 flex items-center gap-3">
+            {/* Emoji toggle + picker — both inside emojiRef so contains() covers both */}
             <div className="relative" ref={emojiRef}>
-              <button className="text-2xl text-slate-400 hover:text-indigo-400 transition-colors" onClick={() => setShowEmojiPicker(!showEmojiPicker)} title="Emoji">😊</button>
+              <button
+                className="text-2xl text-slate-400 hover:text-indigo-400 transition-colors"
+                onClick={() => setShowEmojiPicker((v) => !v)}
+                title="Emoji"
+              >😊</button>
               {showEmojiPicker && (
-                <div className="absolute bottom-12 left-0 z-50 shadow-2xl rounded-2xl overflow-hidden border border-slate-700">
-                  <EmojiPicker onEmojiClick={onEmojiClick} theme="dark" width={320} height={400} searchDisabled={false} skinTonesDisabled previewConfig={{ showPreview: false }} />
+                <div
+                  ref={emojiPickerRef}
+                  className="absolute bottom-14 left-0 z-50 shadow-2xl rounded-2xl overflow-hidden border border-slate-700"
+                  style={{ maxWidth: 'min(320px, calc(100vw - 24px))' }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                >
+                  <EmojiPicker
+                    onEmojiClick={onEmojiClick}
+                    theme="dark"
+                    width={320}
+                    height={400}
+                    searchDisabled={false}
+                    skinTonesDisabled
+                    previewConfig={{ showPreview: false }}
+                  />
                 </div>
               )}
             </div>
@@ -1142,8 +1201,12 @@ const ChatWindow = () => {
             ) : (
               <div className="flex-1 relative">
                 <input
-                  type="text" placeholder={chatType === 'room' ? 'Message the room...' : 'Type a message…'}
-                  value={input} onChange={handleInputChange} onKeyDown={handleKeyPress}
+                  ref={inputRef}
+                  type="text"
+                  placeholder={chatType === 'room' ? 'Message the room...' : 'Type a message…'}
+                  value={input}
+                  onChange={handleInputChange}
+                  onKeyDown={handleKeyPress}
                   className="w-full bg-slate-900 border border-slate-700 text-white px-4 py-3 rounded-full focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-500"
                 />
               </div>
