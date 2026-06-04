@@ -78,8 +78,6 @@ const ChatWindow = () => {
 
   const scrollRef = useRef(null);
   const typingTimeoutRef = useRef(null);
-  const emojiRef = useRef(null);
-  const emojiPickerRef = useRef(null);
   const optionsRef = useRef(null);
   const msgRefs = useRef({});
   const decryptionCacheRef = useRef({});
@@ -139,20 +137,20 @@ const ChatWindow = () => {
     getSmartReplies(history).then((r) => { if (r?.length) setSmartReplies(r); }).catch(() => {});
   }, [messages]); // eslint-disable-line
 
-  // Click outside handlers
+  // Click-outside handler — only handles options menu and reaction bar now.
+  // The emoji picker is closed via its own backdrop overlay (see JSX below).
   useEffect(() => {
-    const handleClick = (e) => {
-      // emoji-picker-react v4 is a plain React component (no Shadow DOM).
-      // emojiRef wraps both the toggle button AND the picker div, so a single
-      // contains() is enough. mousedown inside the picker is stopped at source.
-      if (emojiRef.current && !emojiRef.current.contains(e.target)) {
-        setShowEmojiPicker(false);
+    const handleMouseDown = (e) => {
+      if (!(e.target instanceof Node)) return;
+      if (optionsRef.current && !optionsRef.current.contains(e.target)) {
+        setShowOptionsMenu(false);
       }
-      if (optionsRef.current && !optionsRef.current.contains(e.target)) setShowOptionsMenu(false);
-      if (activeReactionMsg && !e.target.closest('.reaction-picker')) setActiveReactionMsg(null);
+      if (activeReactionMsg && !e.target.closest?.('.reaction-picker')) {
+        setActiveReactionMsg(null);
+      }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [activeReactionMsg]);
 
   // Mark messages as delivered/read
@@ -548,25 +546,15 @@ const ChatWindow = () => {
   const isOnline = (lastSeen) => lastSeen && Date.now() - lastSeen < 70000;
   const isAway = (user) => getUserPresenceStatus && user ? getUserPresenceStatus(user) === 'away' : false;
 
+  // Emoji selected from picker — append to input and keep picker open
   const onEmojiClick = (emojiData) => {
-    const emoji = emojiData.emoji;
-    const el = inputRef.current;
-    if (el) {
-      const start = el.selectionStart ?? el.value.length;
-      const end = el.selectionEnd ?? el.value.length;
-      const newValue = el.value.slice(0, start) + emoji + el.value.slice(end);
-      setInput(newValue);
-      // Restore cursor position after React re-render
-      requestAnimationFrame(() => {
-        if (inputRef.current) {
-          const pos = start + emoji.length;
-          inputRef.current.focus();
-          inputRef.current.setSelectionRange(pos, pos);
-        }
-      });
-    } else {
-      setInput((prev) => prev + emoji);
-    }
+    const emoji = emojiData?.emoji;
+    if (!emoji) return;
+    setInput((prev) => prev + emoji);
+    // Refocus the text input so the user can keep typing
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   };
 
   const clearChat = async () => {
@@ -674,6 +662,40 @@ const ChatWindow = () => {
 
   return (
     <div className="flex-1 flex flex-col bg-slate-900 border-x border-slate-700/50 relative">
+
+      {/* ══ Emoji Picker Overlay ══════════════════════════════════════════
+           Rendered at the TOP LEVEL so it is outside every backdrop-blur /
+           transform stacking context that would otherwise trap z-index.
+           Both elements are `fixed` so they live in the viewport layer. */}
+      {showEmojiPicker && (
+        <>
+          {/* Invisible backdrop — clicking anywhere outside the picker closes it */}
+          <div
+            className="fixed inset-0 z-[9998]"
+            onClick={() => setShowEmojiPicker(false)}
+          />
+          {/* Picker panel — above the backdrop */}
+          <div
+            className="fixed z-[9999] shadow-2xl rounded-2xl overflow-hidden border border-slate-700"
+            style={{
+              bottom: '80px',
+              left: '16px',
+              maxWidth: 'min(320px, calc(100vw - 32px))',
+            }}
+          >
+            <EmojiPicker
+              onEmojiClick={onEmojiClick}
+              theme="dark"
+              width={320}
+              height={400}
+              searchDisabled={false}
+              skinTonesDisabled
+              previewConfig={{ showPreview: false }}
+            />
+          </div>
+        </>
+      )}
+
       {/* Header */}
       <div className="relative z-20 h-[72px] flex items-center justify-between px-6 bg-slate-800/80 backdrop-blur-md border-b border-slate-700/50">
         <div className="flex items-center gap-4">
@@ -1148,32 +1170,16 @@ const ChatWindow = () => {
 
           {/* Main row */}
           <div className="p-4 flex items-center gap-3">
-            {/* Emoji toggle + picker — both inside emojiRef so contains() covers both */}
-            <div className="relative" ref={emojiRef}>
-              <button
-                className="text-2xl text-slate-400 hover:text-indigo-400 transition-colors"
-                onClick={() => setShowEmojiPicker((v) => !v)}
-                title="Emoji"
-              >😊</button>
-              {showEmojiPicker && (
-                <div
-                  ref={emojiPickerRef}
-                  className="absolute bottom-14 left-0 z-50 shadow-2xl rounded-2xl overflow-hidden border border-slate-700"
-                  style={{ maxWidth: 'min(320px, calc(100vw - 24px))' }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <EmojiPicker
-                    onEmojiClick={onEmojiClick}
-                    theme="dark"
-                    width={320}
-                    height={400}
-                    searchDisabled={false}
-                    skinTonesDisabled
-                    previewConfig={{ showPreview: false }}
-                  />
-                </div>
-              )}
-            </div>
+            {/* Emoji toggle button — picker popup is rendered at top level above */}
+            <button
+              type="button"
+              className="text-2xl text-slate-400 hover:text-indigo-400 transition-colors flex-shrink-0 select-none"
+              onClick={() => setShowEmojiPicker((v) => !v)}
+              title="Emoji"
+              aria-label="Open emoji picker"
+            >
+              😊
+            </button>
 
             {/* Mic button */}
             {!audioBlob && (
