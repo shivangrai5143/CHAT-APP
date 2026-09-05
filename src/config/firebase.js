@@ -35,7 +35,7 @@ const signup = async (username, email, password) => {
       email,
       name: "",
       avatar: "",
-      bio: "Hey, there! I am using chat-app",
+      bio: "Hey, there! I am using Connectify",
       lastseen: Date.now(),
     });
 

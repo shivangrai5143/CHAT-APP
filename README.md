@@ -1,8 +1,8 @@
-# 💬 Real-Time Chat Application
+# 💬 Connectify - Real-Time Communication Platform
 
-A full-stack **real-time chat application** built with **React.js, Firebase, and WebRTC**, designed for seamless, secure, and instant communication.
+**Connectify** is a full-stack **real-time communication platform** built with **React.js, Firebase, and WebRTC**, designed for seamless, secure, and instant communication.
 
-Users can sign up, log in, chat in real time, share media, and now **make one-to-one voice and video calls**.
+Users can sign up, log in, chat in real time, share media, and make **one-to-one voice and video calls**.
 
 ----
 
@@ -149,10 +149,10 @@ Cloudinary (Media Storage)
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/chat-app.git
+git clone https://github.com/shivangrai5143/Connectify.git
 
 # Navigate to project
-cd chat-app
+cd Connectify
 
 # Install dependencies
 npm install

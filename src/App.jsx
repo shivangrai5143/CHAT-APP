@@ -66,7 +66,7 @@ const App = () => {
 
   return (
     <>
-      <ToastContainer />
+      <ToastContainer position="top-right" autoClose={4000} theme="dark" />
 
       <Routes>
         <Route path="/"          element={<Login />} />

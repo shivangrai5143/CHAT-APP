@@ -349,7 +349,7 @@ const UserPanel = () => {
           <h3 className="text-xl font-bold text-white mb-1">
             {chatUser.name || chatUser.username || 'User'}
           </h3>
-          <p className="text-sm text-slate-400 max-w-[200px] break-words">{chatUser.bio || 'Hey, There I am using chat-app'}</p>
+          <p className="text-sm text-slate-400 max-w-[200px] break-words">{chatUser.bio || 'Hey, there! I am using Connectify'}</p>
           <p className={`text-xs mt-2 font-medium ${isOnline(chatUser.lastSeen) ? 'text-green-400' : 'text-slate-500'}`}>
             {isOnline(chatUser.lastSeen) ? 'Online' : formatLastSeen(chatUser.lastSeen)}
           </p>
@@ -471,7 +471,7 @@ const UserPanel = () => {
       {/* Logo + welcome text */}
       <div className="flex flex-col items-center text-center pt-8 pb-6">
         <img src={assets.logo_icon} className="w-16 mb-4 opacity-50 mix-blend-screen" alt="" />
-        <h3 className="text-xl font-bold text-slate-200 mb-1">Welcome to Chatapp</h3>
+        <h3 className="text-xl font-bold text-slate-200 mb-1">Welcome to Connectify</h3>
         <p className="text-slate-400 text-sm max-w-[200px] mb-6">Select a user or room to start chatting</p>
         <button
           onClick={() => logout()}
